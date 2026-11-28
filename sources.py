@@ -126,7 +126,7 @@ def scan_milesrepublic():
 def scan_finishers():
     """Finishers (Typesense), courses du Nord."""
     body = {"searches": [{
-        "collection": "races_2026-11-26_03-12-08",  # nom de collection vu dans la réponse
+        "collection": "races_2026-11-26_03-12-08",  # à mettre à jour si erreur
         "q": "*",
         "per_page": 100,
         "group_by": "eventId",
@@ -136,14 +136,19 @@ def scan_finishers():
     try:
         r = requests.post(FINISHERS_URL, json=body, headers=HEADERS, timeout=20)
         r.raise_for_status()
+        resultat = r.json()["results"][0]
+        if "grouped_hits" not in resultat:
+            print(f"Finishers : réponse sans résultats : {str(resultat)[:300]}")
+            return []
         courses = []
-        for group in r.json()["results"][0]["grouped_hits"]:
+        for group in resultat["grouped_hits"]:
             d = group["hits"][0]["document"]
             geo = d.get("_geoloc") or {}
             if not geo.get("lat"):
                 continue
             courses.append({
-                "url": d.get("eventRegistrationUrl") or f"https://www.finishers.com/{d.get('eventSlug', '')}",
+                "url": "https://www.finishers.com" + d["eventRegistrationUrl"]
+                       if d.get("eventRegistrationUrl") else f"https://www.finishers.com/{d.get('eventSlug', '')}",
                 "nom": d["eventName"],
                 "date": dt.datetime.fromtimestamp(d["raceDate"]).strftime("%Y-%m-%dT%H:%M"),
                 "ouverture": None,
