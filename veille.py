@@ -159,14 +159,13 @@ def completer_ouvertures(state):
             info["ouverture"] = ouv
             notifier(f"📅 Ouverture trouvée : **{info['nom']}** (#{info['id']}) : {ouv.replace('T', ' ')}\n{url}")
             
-# --- Principal ---
 def main():
     rappels_seuls = len(sys.argv) > 1 and sys.argv[1] == "rappels"
     state = load_state()
     numeroter_existantes(state)
     now = dt.datetime.now()
 
-    # 1. Scan des sources (une fois par heure)
+    # 1. Scan des sources (une fois par heure seulement)
     if not rappels_seuls:
         for scan in SOURCES:
             try:
@@ -204,12 +203,10 @@ def main():
                     if premiere_fois and info.get("suivie"):
                         notifier(f"📣 Ouverture des inscriptions annoncée : **{info['nom']}** (#{info['id']})\n{url}")
 
-    if not rappels_seuls:
-        for scan in SOURCES:
-            ...  # inchangé
+        # Lecture des fiches pour les courses suivies sans date d'ouverture
         completer_ouvertures(state)
-        
-    # 2. Commandes Discord (dans les deux modes, lecture seule du salon)
+
+    # 2. Commandes Discord (lecture seule du salon)
     try:
         lire_commandes(state)
     except Exception as e:
