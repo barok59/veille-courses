@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 import requests
-from sources import SOURCES
+from sources import SOURCES, scan_ouverture
 
 # --- Paramètres ---
 CENTRE = (50.5063, 3.0286)   # Gondecourt (Nord), à vérifier sur une carte
@@ -149,7 +149,16 @@ def distance_suffisante(course):
         return True  # distance inconnue : on garde, à vérifier sur la fiche
     return any(d >= DISTANCE_MIN_KM for d in course["distances"])
 
-
+def completer_ouvertures(state):
+    """Pour chaque course suivie sans date d'ouverture, tente de la lire sur la fiche."""
+    for url, info in state["courses"].items():
+        if not info.get("suivie") or info.get("ouverture"):
+            continue
+        ouv = scan_ouverture(url)
+        if ouv:
+            info["ouverture"] = ouv
+            notifier(f"📅 Ouverture trouvée : **{info['nom']}** (#{info['id']}) : {ouv.replace('T', ' ')}\n{url}")
+            
 # --- Principal ---
 def main():
     rappels_seuls = len(sys.argv) > 1 and sys.argv[1] == "rappels"
@@ -195,6 +204,11 @@ def main():
                     if premiere_fois and info.get("suivie"):
                         notifier(f"📣 Ouverture des inscriptions annoncée : **{info['nom']}** (#{info['id']})\n{url}")
 
+    if not rappels_seuls:
+        for scan in SOURCES:
+            ...  # inchangé
+        completer_ouvertures(state)
+        
     # 2. Commandes Discord (dans les deux modes, lecture seule du salon)
     try:
         lire_commandes(state)
