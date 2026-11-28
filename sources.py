@@ -157,5 +157,37 @@ def scan_finishers():
         print(f"Erreur scan Finishers : {e}")
         return []
 
+MOIS_FR = {"jan": 1, "fév": 2, "fev": 2, "mar": 3, "avr": 4, "mai": 5, "jui": 6,
+           "jun": 6, "jul": 7, "aoû": 8, "aou": 8, "sep": 9, "sept": 9, "oct": 10,
+           "nov": 11, "déc": 12, "dec": 12}
 
+DATE_FR = re.compile(
+    r"(\d{1,2})\s+(janv|févr|fevr|mars|avr|mai|juin|juil|août|aout|sept|oct|nov|déc|dec)\w*\.?\s+(\d{4})"
+    r"(?:[^\d]{0,15}?(\d{1,2})\s*[h:]\s*(\d{2})?)?",
+    re.IGNORECASE,
+)
+
+
+def scan_ouverture(url):
+    """Lit sur la fiche de course la date d'ouverture des inscriptions. Renvoie 'AAAA-MM-JJTHH:MM' ou None."""
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=20)
+        r.raise_for_status()
+    except Exception as e:
+        print(f"Fiche inaccessible {url} : {e}")
+        return None
+
+    texte = " ".join(BeautifulSoup(r.text, "html.parser").get_text(" ").split())
+    for m in DATE_FR.finditer(texte):
+        avant = texte[max(0, m.start() - 120):m.start()].lower()
+        if "inscri" not in avant or not any(k in avant for k in ("ouvr", "à partir", "dès")):
+            continue
+        mois = MOIS_FR.get(m.group(2).lower()[:3])
+        if not mois:
+            continue
+        heure = int(m.group(4)) if m.group(4) else 0
+        minute = int(m.group(5)) if m.group(5) else 0
+        return f"{m.group(3)}-{mois:02d}-{int(m.group(1)):02d}T{heure:02d}:{minute:02d}"
+    return None
+    
 SOURCES = [scan_1000pattes, scan_finishers]  # scan_milesrepublic désactivé (429)
